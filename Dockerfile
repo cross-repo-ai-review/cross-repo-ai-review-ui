@@ -25,7 +25,7 @@ COPY src ./src
 # The type check is its own gate (`pnpm typecheck`), so the image only bundles.
 RUN pnpm exec vite build
 
-FROM nginxinc/nginx-unprivileged:1.30.6-alpine-slim@sha256:5d8bb9437d74a600ec5dbf90c035451c724dc33eac8d3a71078f6f8612c345f6 AS runtime
+FROM nginxinc/nginx-unprivileged:1.31.7-alpine-slim@sha256:a8cb0f33d51fa107c96fd2bd3a71aaf564ec131e9d2bdf8700944f0ed8b170d7 AS runtime
 # `apk upgrade` first: the base image is pinned by digest, but Alpine publishes fixes for nginx, musl,
 # OpenSSL and busybox before the nginx image is rebuilt, and the image scan fails on a HIGH or
 # CRITICAL finding that has a fix. Once the base image carries them, the upgrade changes nothing.
