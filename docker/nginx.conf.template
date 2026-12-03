@@ -1,0 +1,61 @@
+# Filled in at start by the nginx image (envsubst): only ${HUB_UPSTREAM} is replaced.
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Nothing here is secret: what the browser may load and do. Scripts and styles only from this
+    # address, the API only on it, no framing, and no inline script or style of any kind (the app
+    # sets the few styles it computes, such as where a menu opens, through the browser's style API,
+    # which a policy does not restrict).
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    # For the container's own health check, and for a load balancer.
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # The hub. The path is passed as it came, the person's address and protocol are told to it.
+    location ~ ^/(api|auth)/ {
+        proxy_pass ${HUB_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+        # An answer is never kept by the browser or a proxy: it is about one person's session. The
+        # hub says so too, so its copy of these two headers is dropped to send each only once.
+        proxy_hide_header Cache-Control;
+        proxy_hide_header X-Content-Type-Options;
+        add_header Cache-Control "no-store" always;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+
+    # Files with a hash in their name never change, so they are kept for a year.
+    location /assets/ {
+        try_files $uri =404;
+        # No `always`: a file that is not there (404) must not be remembered for a year.
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+
+    # Any other address is a screen of the app (React Router), so it gets the page. The page itself
+    # is never kept, so a new release is picked up at once.
+    location / {
+        try_files $uri /index.html;
+        add_header Cache-Control "no-cache" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    }
+}

@@ -1,0 +1,143 @@
+name: Publish image
+
+# Builds the admin UI image (the static app behind nginx) and publishes it to the GitHub Container
+# Registry, after scanning it. Two ways in:
+#
+# 1. Run it by hand (workflow_dispatch): pushes `sha-<commit>`, for trying it out.
+# 2. Push a version tag (`v0.1.0-alpha.1`): checks that the tag is on main, that CI passed on that
+#    commit and that package.json has the tag's version, then pushes the image as `sha-<commit>` and
+#    `<version>` (and `latest` for a release that is not a pre-release), and creates the GitHub Release.
+#
+# The backend's Compose file and Helm chart pin this image by digest, so tag the UI first, then pin
+# its digest in the backend repository.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-image-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE_NAME: cross-repo-ai-review-ui
+
+jobs:
+  image:
+    name: Build, scan and push
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+      actions: read # find the CI run of a tagged commit
+    env:
+      GH_TOKEN: ${{ github.token }}
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Require a tag on main, with a passing CI run and the matching package version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || {
+            echo "::error::$GITHUB_REF_NAME is not on main. Tag a commit that was merged."
+            exit 1
+          }
+          passed=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq length)
+          [ "$passed" -ge 1 ] || {
+            echo "::error::No successful CI run found for $GITHUB_SHA."
+            exit 1
+          }
+          package="$(jq -r .version package.json)"
+          [ "$package" = "${GITHUB_REF_NAME#v}" ] || {
+            echo "::error::package.json says $package, the tag says ${GITHUB_REF_NAME#v}."
+            exit 1
+          }
+      - name: Image name
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}" >> "$GITHUB_ENV"
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # Scan before anything is pushed: HIGH and CRITICAL findings that have a fix fail the run.
+      - name: Build for the scan (amd64)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          platforms: linux/amd64
+          tags: ${{ env.IMAGE_NAME }}:scan
+          cache-from: type=gha,scope=publish
+          cache-to: type=gha,scope=publish,mode=max
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE_NAME }}:scan
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          flavor: latest=auto
+          tags: |
+            type=sha,format=long,prefix=sha-
+            type=semver,pattern={{version}}
+          labels: |
+            org.opencontainers.image.title=Cross-Repo AI Review (admin UI)
+            org.opencontainers.image.description=The admin interface of Cross-Repo AI Review.
+            org.opencontainers.image.licenses=MIT
+      - id: push
+        name: Build for amd64 and arm64, and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=publish
+      - name: Summary
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          {
+            echo "### Image pushed"
+            echo
+            echo "\`${IMAGE}@${DIGEST}\`"
+            echo
+            echo "Tags: $(echo "$TAGS" | sed 's/.*://' | paste -sd, -)"
+            echo
+            echo "Pin the digest in the backend repository (\`compose.yaml\` and the chart's \`ui.image\`) in a pull request."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: Create the GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the release
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Create the release
+        run: |
+          flags=(--repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes --verify-tag)
+          case "$TAG" in *-*) flags+=(--prerelease) ;; esac
+          gh release create "$TAG" "${flags[@]}"

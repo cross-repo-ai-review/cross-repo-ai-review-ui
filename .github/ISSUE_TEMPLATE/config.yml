@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability (private)
+    url: https://github.com/cross-repo-ai-review/cross-repo-ai-review-ui/security/advisories/new
+    about: Do not open a public issue for a vulnerability. This form is visible only to the maintainers.
+  - name: Ask a question or share an idea
+    url: https://github.com/cross-repo-ai-review/cross-repo-ai-review/discussions
+    about: Discussions live on the main repository.
+  - name: Report a bug in the hub or the review
+    url: https://github.com/cross-repo-ai-review/cross-repo-ai-review/issues/new/choose
+    about: The API, workers, scans and reviews are in the hub repository.

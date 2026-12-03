@@ -1,0 +1,100 @@
+@import 'tailwindcss';
+
+/* Design tokens. Components use these names (bg-surface, text-fg, ...), never raw colours, so the
+   dark theme is one block below. Verdict colours always travel with text and an icon. */
+@theme {
+  --color-surface: #ffffff;
+  --color-surface-muted: #f4f5f7;
+  --color-card: #ffffff;
+  --color-fg: #14181f;
+  --color-fg-muted: #4a5361;
+  --color-border: #d5d9e0;
+  --color-accent: #1f4fd8;
+  --color-accent-fg: #ffffff;
+  --color-danger: #b42318;
+  --color-warning: #8a5300;
+  --color-success: #17693a;
+  /* Behind the logo: its colours are drawn for a light page, so the dark theme gives it a white tile. */
+  --color-logo-tile: transparent;
+}
+
+:root[data-theme='dark'] {
+  --color-surface: #11151c;
+  --color-surface-muted: #1a2029;
+  --color-card: #263040;
+  --color-fg: #eef0f4;
+  --color-fg-muted: #aab2c0;
+  --color-border: #333c4a;
+  --color-accent: #7ea2ff;
+  --color-accent-fg: #0b1020;
+  --color-danger: #ff8a7d;
+  --color-warning: #f2b15a;
+  --color-success: #62d48f;
+  --color-logo-tile: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --color-surface: #11151c;
+    --color-surface-muted: #1a2029;
+    --color-card: #263040;
+    --color-fg: #eef0f4;
+    --color-fg-muted: #aab2c0;
+    --color-border: #333c4a;
+    --color-accent: #7ea2ff;
+    --color-accent-fg: #0b1020;
+    --color-danger: #ff8a7d;
+    --color-warning: #f2b15a;
+    --color-success: #62d48f;
+    --color-logo-tile: #ffffff;
+  }
+}
+
+body {
+  background-color: var(--color-surface);
+  color: var(--color-fg);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Tailwind resets buttons to the default arrow. Anything a person can press shows a hand, except
+   when it is disabled. */
+a[href],
+button:not(:disabled),
+summary,
+select:not(:disabled),
+label:has(input[type='checkbox']:not(:disabled)),
+label:has(input[type='radio']:not(:disabled)),
+input[type='checkbox']:not(:disabled),
+input[type='radio']:not(:disabled),
+input[type='file']:not(:disabled),
+[role='button']:not([aria-disabled='true']),
+[role='menuitem']:not([aria-disabled='true']),
+[role='tab']:not([aria-disabled='true']),
+[role='switch']:not([aria-disabled='true']) {
+  cursor: pointer;
+}
+
+button:disabled,
+[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+/* The browser draws a select's arrow against its right border, and padding does not move it.
+   Every single select draws its own chevron instead, inset from the border with room for it, in
+   the text colour so it follows the theme. Not in a layer, so it wins over `px-*` on the right. */
+select:not([multiple]) {
+  appearance: none;
+  padding-right: 2.5rem;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.25rem) 50%,
+    calc(100% - 0.9rem) 50%;
+  background-size: 0.35rem 0.35rem;
+  background-repeat: no-repeat;
+}

@@ -1,0 +1,8 @@
+dist/
+coverage/
+pnpm-lock.yaml
+# Copied from the backend and generated from it; never reformatted.
+api/openapi.json
+src/api/schema.d.ts
+# Docs are hand-formatted; Prettier would realign every table.
+*.md
