@@ -12,7 +12,7 @@
 
 ## Definition of done
 
-See [CLAUDE.md, section 5](../CLAUDE.md#5-definition-of-done).
+See [CLAUDE.md, section 5](https://github.com/cross-repo-ai-review/cross-repo-ai-review-ui/blob/main/CLAUDE.md#5-definition-of-done).
 
 - [ ] It does what the issue says and nothing more.
 - [ ] Types check, lint and format pass, and there are no new warnings.
