@@ -11,7 +11,7 @@
 #   docker run --rm --read-only --tmpfs /tmp --tmpfs /etc/nginx/conf.d:uid=101,gid=101,mode=0755 ...
 # The hub's PUBLIC_URL must be the address people type for THIS server, not the hub's own.
 
-FROM node:24-bookworm-slim@sha256:01d566e8d94d8c619591d78652babfccd3c6992a3dffa9ed5ab39e11cf6c70e9 AS build
+FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS build
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
     SKIP_INSTALL_SIMPLE_GIT_HOOKS=1
 RUN corepack enable
